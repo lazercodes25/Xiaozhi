@@ -1,0 +1,11 @@
+{
+    "manufacturer": "nologo",
+    "type": "hopchunhat",
+    "target": "esp32s3",
+    "builds": [
+        {
+            "name": "hopchunhat",
+            "sdkconfig_append": []
+        }
+    ]
+}

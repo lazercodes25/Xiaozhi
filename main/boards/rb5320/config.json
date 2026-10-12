@@ -1,0 +1,11 @@
+{
+    "manufacturer": "custom",
+    "type": "rb5320",
+    "target": "esp32s3",
+    "builds": [
+        {
+            "name": "rb5320",
+            "sdkconfig_append": []
+        }
+    ]
+}
