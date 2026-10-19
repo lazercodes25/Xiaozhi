@@ -17,6 +17,8 @@
 
 #include <esp_log.h>
 #include <esp_lcd_panel_vendor.h>
+#include <esp_adc/adc_oneshot.h>
+#include <esp_timer.h>
 
 #include <driver/rtc_io.h>
 #include <esp_sleep.h>
@@ -93,7 +95,12 @@ private:
     Button dinh_b_p_button_;
     Button dinh_c_p_button_;
     Button dinh_d_p_button_;
-    Button mat_button_;
+    adc_oneshot_unit_handle_t mat_adc_handle_ = nullptr;
+    esp_timer_handle_t mat_adc_timer_ = nullptr;
+    int mat_last_face_ = -1;
+    int mat_candidate_face_ = -1;
+    uint8_t mat_candidate_count_ = 0;
+    int64_t mat_last_log_time_us_ = 0;
     SplashLcdDisplay* display_;
     PowerSaveTimer* power_save_timer_;
     PowerManager* power_manager_;
@@ -232,10 +239,77 @@ private:
             Application::GetInstance().WakeWordInvoke("Đỉnh D'");
         });
 
-        mat_button_.OnClick([this]() {
+    }
+
+    int ReadMatFace(int raw) const {
+        static constexpr int kRanges[][2] = {
+            {0, 600}, {600, 1100}, {1100, 1500}, {1500, 2000},
+            {2000, 2800}, {2800, 4000},
+        };
+        for (int face = 0; face < 6; ++face) {
+            if (raw >= kRanges[face][0] && raw <= kRanges[face][1]) {
+                return face;
+            }
+        }
+        return -1;
+    }
+
+    void PollMatButtons() {
+        int raw = 0;
+        if (adc_oneshot_read(mat_adc_handle_, ADC_CHANNEL_1, &raw) != ESP_OK) {
+            return;
+        }
+
+        const int face = ReadMatFace(raw);
+        const int64_t now_us = esp_timer_get_time();
+        if (now_us - mat_last_log_time_us_ >= 200000) {
+            ESP_LOGI(TAG, "MAT ADC raw=%d, detected_face=%d", raw, face >= 0 ? face + 1 : 0);
+            mat_last_log_time_us_ = now_us;
+        }
+        if (face != mat_candidate_face_) {
+            mat_candidate_face_ = face;
+            mat_candidate_count_ = 1;
+            return;
+        }
+        // Hai mẫu liên tiếp (khoảng 40 ms) đủ để chống nhiễu nhưng vẫn
+        // phản hồi ngay trong một lần nhấn.
+        if (mat_candidate_count_ < 2) {
+            ++mat_candidate_count_;
+            return;
+        }
+        if (face == mat_last_face_) {
+            return;
+        }
+
+        mat_last_face_ = face;
+        if (face >= 0) {
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Mat'");
-        });
+            Application::GetInstance().WakeWordInvoke("Mặt " + std::to_string(face + 1));
+        }
+    }
+
+    void InitializeMatButtons() {
+        const adc_oneshot_unit_init_cfg_t unit_config = {
+            .unit_id = ADC_UNIT_1,
+        };
+        ESP_ERROR_CHECK(adc_oneshot_new_unit(&unit_config, &mat_adc_handle_));
+
+        const adc_oneshot_chan_cfg_t channel_config = {
+            .atten = ADC_ATTEN_DB_12,
+            .bitwidth = ADC_BITWIDTH_12,
+        };
+        ESP_ERROR_CHECK(adc_oneshot_config_channel(mat_adc_handle_, ADC_CHANNEL_1, &channel_config));
+
+        const esp_timer_create_args_t timer_config = {
+            .callback = [](void* arg) {
+                static_cast<XINGZHI_CUBE_1_54TFT_WIFI*>(arg)->PollMatButtons();
+            },
+            .arg = this,
+            .dispatch_method = ESP_TIMER_TASK,
+            .name = "mat_buttons",
+        };
+        ESP_ERROR_CHECK(esp_timer_create(&timer_config, &mat_adc_timer_));
+        ESP_ERROR_CHECK(esp_timer_start_periodic(mat_adc_timer_, 20000));
     }
 
     void InitializeSt7789Display() {
@@ -290,12 +364,12 @@ public:
         dinh_a_p_button_(DINH_A_P),
         dinh_b_p_button_(DINH_B_P),
         dinh_c_p_button_(DINH_C_P),
-        dinh_d_p_button_(DINH_D_P),
-        mat_button_(MAT) {
+        dinh_d_p_button_(DINH_D_P) {
         InitializePowerManager();
         InitializePowerSaveTimer();
         InitializeSpi();
         InitializeButtons();
+        InitializeMatButtons();
         InitializeSt7789Display();
         GetBacklight()->RestoreBrightness();
     }

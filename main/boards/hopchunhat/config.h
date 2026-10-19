@@ -34,13 +34,13 @@
 #define DISPLAY_BACKLIGHT_OUTPUT_INVERT false
 
 #define DINH_A GPIO_NUM_1 //ok
-#define DINH_B GPIO_NUM_42 //ok
-#define DINH_C GPIO_NUM_41 //ok
+#define DINH_B GPIO_NUM_41 //ok
+#define DINH_C GPIO_NUM_46 //ok
 #define DINH_D GPIO_NUM_21 //ok
-#define DINH_A_P GPIO_NUM_3 //ok
-#define DINH_B_P GPIO_NUM_12 //ok
-#define DINH_C_P GPIO_NUM_47 //ok
-#define DINH_D_P GPIO_NUM_46 //ok
+#define DINH_A_P GPIO_NUM_42 //ok
+#define DINH_B_P GPIO_NUM_3 //ok
+#define DINH_C_P GPIO_NUM_12 //ok
+#define DINH_D_P GPIO_NUM_47 //ok
 #define MAT GPIO_NUM_2
 
 

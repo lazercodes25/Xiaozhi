@@ -548,6 +548,12 @@ void Application::InitializeProtocol() {
             auto display = Board::GetInstance().GetDisplay();
             display->SetChatMessage("system", "");
             SetDeviceState(kDeviceStateIdle);
+            if (pending_wake_word_invoke_) {
+                const auto wake_word = pending_wake_word_;
+                pending_wake_word_.clear();
+                pending_wake_word_invoke_ = false;
+                BeginWakeWordInvoke(wake_word);
+            }
         });
     });
 
@@ -1120,7 +1126,9 @@ void Application::WakeWordInvoke(const std::string& wake_word) {
     } else if (state == kDeviceStateSpeaking) {
         Schedule([this]() { AbortSpeaking(kAbortReasonNone); });
     } else if (state == kDeviceStateListening) {
-        Schedule([this]() {
+        Schedule([this, wake_word]() {
+            pending_wake_word_ = wake_word;
+            pending_wake_word_invoke_ = true;
             if (protocol_) {
                 protocol_->CloseAudioChannel();
             }
