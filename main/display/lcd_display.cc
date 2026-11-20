@@ -1,6 +1,5 @@
 #include "lcd_display.h"
 #include "assets/lang_config.h"
-#include "bg_images.h"
 #include "gif/lvgl_gif.h"
 #include "lvgl_image.h"
 #include "lvgl_theme.h"
@@ -43,10 +42,6 @@ void LcdDisplay::InitializeLcdThemes() {
     auto large_icon_font = std::make_shared<LvglBuiltInFont>(&font_material_symbols_30_4);
     auto emoji_font = std::make_shared<LvglBuiltInFont>(&font_noto_emoji_30_4);
 
-    // Background images (240x320) from bg_light.c / bg_dark.c
-    auto bg_light_img = std::make_shared<LvglSourceImage>(&bg_light);
-    auto bg_dark_img = std::make_shared<LvglSourceImage>(&bg_dark);
-
     // light theme
     auto light_theme = new LvglTheme("light");
     light_theme->set_background_color(lv_color_hex(0xFFFFFF));
@@ -62,7 +57,6 @@ void LcdDisplay::InitializeLcdThemes() {
     light_theme->set_icon_font(icon_font);
     light_theme->set_large_icon_font(large_icon_font);
     light_theme->set_emoji_font(emoji_font);
-    light_theme->set_background_image(bg_light_img);
 
     // dark theme
     auto dark_theme = new LvglTheme("dark");
@@ -79,7 +73,6 @@ void LcdDisplay::InitializeLcdThemes() {
     dark_theme->set_icon_font(icon_font);
     dark_theme->set_large_icon_font(large_icon_font);
     dark_theme->set_emoji_font(emoji_font);
-    dark_theme->set_background_image(bg_dark_img);
 
     auto& theme_manager = LvglThemeManager::GetInstance();
     theme_manager.RegisterTheme("light", light_theme);
