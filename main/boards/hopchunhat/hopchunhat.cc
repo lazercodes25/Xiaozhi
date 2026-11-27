@@ -219,11 +219,14 @@ private:
                     const int other = last_pressed_vertex_;
                     const int first = vertex < other ? vertex : other;
                     const int second = vertex < other ? other : vertex;
-                    const bool same_layer = (first < 4 && second < 4) || (first >= 4 && second >= 4);
-                    const bool around_layer = same_layer && (second - first == 1 || (first % 4 == 0 && second % 4 == 3));
-                    const bool vertical = !same_layer && (first + 4 == second);
-                    if (around_layer || vertical) {
-                        static constexpr const char* names[kVertexCount] = {"1", "2", "3", "4", "5", "6", "7", "8"};
+                    // Hình chóp tam giác: chỉ dùng các đỉnh 8=S, 2=A, 7=B, 4=C.
+                    // Sáu cạnh là SA, SB, SC, AB, AC và BC.
+                    const bool pyramid_edge =
+                        (first == 0 && (second == 3 || second == 6 || second == 7)) ||
+                        (first == 3 && (second == 6 || second == 7)) ||
+                        (first == 6 && second == 7);
+                    if (pyramid_edge) {
+                        static constexpr const char* names[kVertexCount] = {"A", "", "", "C", "", "", "B", "S"};
                         power_save_timer_->WakeUp();
                         Application::GetInstance().WakeWordInvoke(
                             "Cạnh " + std::string(names[first]) + std::string(names[second]));
@@ -245,49 +248,41 @@ private:
         dinh_a_button_.OnClick([this]() {
             if (suppress_vertex_click_[0]) { suppress_vertex_click_[0] = false; return; }
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh 1");
+            Application::GetInstance().WakeWordInvoke("Đỉnh A");
         });
 
         dinh_b_button_.OnClick([this]() {
             if (suppress_vertex_click_[1]) { suppress_vertex_click_[1] = false; return; }
-            power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh 2");
         });
 
         dinh_c_button_.OnClick([this]() {
             if (suppress_vertex_click_[2]) { suppress_vertex_click_[2] = false; return; }
-            power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh 3");
         });
 
         dinh_d_button_.OnClick([this]() {
             if (suppress_vertex_click_[3]) { suppress_vertex_click_[3] = false; return; }
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh 4");
+            Application::GetInstance().WakeWordInvoke("Đỉnh C");
         });
 
         dinh_a_p_button_.OnClick([this]() {
             if (suppress_vertex_click_[4]) { suppress_vertex_click_[4] = false; return; }
-            power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh 5");
         });
 
         dinh_b_p_button_.OnClick([this]() {
             if (suppress_vertex_click_[5]) { suppress_vertex_click_[5] = false; return; }
-            power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh 6");
         });
 
         dinh_c_p_button_.OnClick([this]() {
             if (suppress_vertex_click_[6]) { suppress_vertex_click_[6] = false; return; }
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh 7");
+            Application::GetInstance().WakeWordInvoke("Đỉnh B");
         });
 
         dinh_d_p_button_.OnClick([this]() {
             if (suppress_vertex_click_[7]) { suppress_vertex_click_[7] = false; return; }
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh 8");
+            Application::GetInstance().WakeWordInvoke("Đỉnh S");
         });
 
     }
