@@ -14,6 +14,7 @@
 #include "display.h"
 #include <memory>
 #include <functional>
+#include <array>
 
 #include <esp_log.h>
 #include <esp_lcd_panel_vendor.h>
@@ -83,6 +84,9 @@ private:
 
 class XINGZHI_CUBE_1_54TFT_WIFI : public WifiBoard {
 private:
+    static constexpr int kVertexCount = 8;
+    static constexpr int64_t kSimultaneousPressWindowUs = 300000;
+
     Button boot_button_;
     Button volume_up_button_;
     Button volume_down_button_;
@@ -95,6 +99,11 @@ private:
     Button dinh_b_p_button_;
     Button dinh_c_p_button_;
     Button dinh_d_p_button_;
+    std::array<Button*, kVertexCount> vertex_buttons_;
+    std::array<bool, kVertexCount> vertex_pressed_{};
+    std::array<bool, kVertexCount> suppress_vertex_click_{};
+    int last_pressed_vertex_ = -1;
+    int64_t last_vertex_press_time_us_ = 0;
     adc_oneshot_unit_handle_t mat_adc_handle_ = nullptr;
     esp_timer_handle_t mat_adc_timer_ = nullptr;
     int mat_last_face_ = -1;
@@ -199,52 +208,94 @@ private:
             GetDisplay()->ShowNotification(Lang::Strings::MUTED);
         });
 
+        vertex_buttons_ = {&dinh_a_button_, &dinh_b_button_, &dinh_c_button_, &dinh_d_button_,
+                           &dinh_a_p_button_, &dinh_b_p_button_, &dinh_c_p_button_, &dinh_d_p_button_};
+        for (int vertex = 0; vertex < kVertexCount; ++vertex) {
+            vertex_buttons_[vertex]->OnPressDown([this, vertex]() {
+                const int64_t now_us = esp_timer_get_time();
+                vertex_pressed_[vertex] = true;
+                if (last_pressed_vertex_ >= 0 &&
+                    now_us - last_vertex_press_time_us_ <= kSimultaneousPressWindowUs) {
+                    const int other = last_pressed_vertex_;
+                    const int first = vertex < other ? vertex : other;
+                    const int second = vertex < other ? other : vertex;
+                    const bool same_layer = (first < 4 && second < 4) || (first >= 4 && second >= 4);
+                    const bool around_layer = same_layer && (second - first == 1 || (first % 4 == 0 && second % 4 == 3));
+                    const bool vertical = !same_layer && (first + 4 == second);
+                    if (around_layer || vertical) {
+                        static constexpr const char* names[kVertexCount] = {"1", "2", "3", "4", "5", "6", "7", "8"};
+                        power_save_timer_->WakeUp();
+                        Application::GetInstance().WakeWordInvoke(
+                            "Cạnh " + std::string(names[first]) + std::string(names[second]));
+                        suppress_vertex_click_[vertex] = true;
+                        suppress_vertex_click_[other] = true;
+                    }
+                }
+                last_pressed_vertex_ = vertex;
+                last_vertex_press_time_us_ = now_us;
+            });
+            vertex_buttons_[vertex]->OnPressUp([this, vertex]() {
+                vertex_pressed_[vertex] = false;
+                if (last_pressed_vertex_ == vertex) {
+                    last_pressed_vertex_ = -1;
+                }
+            });
+        }
+
         dinh_a_button_.OnClick([this]() {
+            if (suppress_vertex_click_[0]) { suppress_vertex_click_[0] = false; return; }
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh A");
+            Application::GetInstance().WakeWordInvoke("Đỉnh 1");
         });
 
         dinh_b_button_.OnClick([this]() {
+            if (suppress_vertex_click_[1]) { suppress_vertex_click_[1] = false; return; }
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh B");
+            Application::GetInstance().WakeWordInvoke("Đỉnh 2");
         });
 
         dinh_c_button_.OnClick([this]() {
+            if (suppress_vertex_click_[2]) { suppress_vertex_click_[2] = false; return; }
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh C");
+            Application::GetInstance().WakeWordInvoke("Đỉnh 3");
         });
 
         dinh_d_button_.OnClick([this]() {
+            if (suppress_vertex_click_[3]) { suppress_vertex_click_[3] = false; return; }
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh D");
+            Application::GetInstance().WakeWordInvoke("Đỉnh 4");
         });
 
         dinh_a_p_button_.OnClick([this]() {
+            if (suppress_vertex_click_[4]) { suppress_vertex_click_[4] = false; return; }
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh A'");
+            Application::GetInstance().WakeWordInvoke("Đỉnh 5");
         });
 
         dinh_b_p_button_.OnClick([this]() {
+            if (suppress_vertex_click_[5]) { suppress_vertex_click_[5] = false; return; }
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh B'");
+            Application::GetInstance().WakeWordInvoke("Đỉnh 6");
         });
 
         dinh_c_p_button_.OnClick([this]() {
+            if (suppress_vertex_click_[6]) { suppress_vertex_click_[6] = false; return; }
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh C'");
+            Application::GetInstance().WakeWordInvoke("Đỉnh 7");
         });
 
         dinh_d_p_button_.OnClick([this]() {
+            if (suppress_vertex_click_[7]) { suppress_vertex_click_[7] = false; return; }
             power_save_timer_->WakeUp();
-            Application::GetInstance().WakeWordInvoke("Đỉnh D'");
+            Application::GetInstance().WakeWordInvoke("Đỉnh 8");
         });
 
     }
 
     int ReadMatFace(int raw) const {
         static constexpr int kRanges[][2] = {
-            {0, 600}, {600, 1100}, {1100, 1500}, {1500, 2000},
-            {2000, 2800}, {2800, 4000},
+            {0, 600}, {600, 1400}, {1400, 1800}, {1800, 2400},
+            {2400, 3100}, {3100, 4000},
         };
         for (int face = 0; face < 6; ++face) {
             if (raw >= kRanges[face][0] && raw <= kRanges[face][1]) {
@@ -262,9 +313,14 @@ private:
 
         const int face = ReadMatFace(raw);
         const int64_t now_us = esp_timer_get_time();
-        if (now_us - mat_last_log_time_us_ >= 200000) {
-            ESP_LOGI(TAG, "MAT ADC raw=%d, detected_face=%d", raw, face >= 0 ? face + 1 : 0);
-            mat_last_log_time_us_ = now_us;
+        if (now_us - mat_last_log_time_us_ >= 100000) {
+            // GPIO2 dùng một mạch phân áp chung cho 6 nút mặt, vì vậy raw là
+            // giá trị của nút đang được nhấn (không phải 6 kênh ADC riêng).
+            //const int voltage_mv = raw * 3300 / 4095;
+            //ESP_LOGI(TAG, "MAT ADC raw=%d voltage=%dmV detected_face=%d candidate=%d",
+            //         raw, voltage_mv, face >= 0 ? face + 1 : 0,
+            //         mat_candidate_face_ >= 0 ? mat_candidate_face_ + 1 : 0);
+            //mat_last_log_time_us_ = now_us;
         }
         if (face != mat_candidate_face_) {
             mat_candidate_face_ = face;
